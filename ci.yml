@@ -1,0 +1,69 @@
+name: Pipeline CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      - name: Syntax check — all source files
+        run: |
+          python -m py_compile config.py pipeline.py run_demo.py \
+            src/ingestion/state_manager.py \
+            src/ingestion/firms_poller.py \
+            src/ingestion/synthetic.py \
+            src/etl/quality_checks.py \
+            src/etl/transform.py \
+            src/analytics/queries.py \
+            src/analytics/schema_evolution_test.py
+
+      - name: Run full demo pipeline (synthetic data)
+        run: python run_demo.py
+
+      - name: Run schema evolution tests
+        run: python src/analytics/schema_evolution_test.py
+
+      - name: Verify curated zone was created
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          files = list(Path("data/curated").rglob("*.parquet"))
+          assert len(files) > 0, "No Parquet files found in curated zone"
+          print(f"Curated zone OK: {len(files)} Parquet files created")
+          EOF
+
+      - name: Verify enriched analytics outputs
+        run: |
+          python - <<'EOF'
+          from pathlib import Path
+          expected = [
+              "global_summary",
+              "fires_by_region",
+              "top_fires_by_frp",
+              "high_confidence_fires",
+              "day_night_split",
+              "sensor_comparison",
+          ]
+          enriched = Path("data/enriched")
+          for name in expected:
+              f = enriched / f"{name}.csv"
+              assert f.exists(), f"Missing enriched output: {f}"
+          print(f"All {len(expected)} analytics outputs verified.")
+          EOF

@@ -1,0 +1,280 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AetherFire Geo - Modern Geospatial Fire Intelligence</title>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Top Toolbar -->
+    <header class="top-toolbar">
+        <div class="toolbar-left">
+            <div class="logo">
+                <i class="fas fa-fire-alt"></i>
+                <span>AetherFire Geo</span>
+            </div>
+        </div>
+        <div class="toolbar-center">
+            <div class="search-container">
+                <input type="text" id="locationSearch" placeholder="Search location...">
+                <button class="search-btn"><i class="fas fa-search"></i></button>
+            </div>
+        </div>
+        <div class="toolbar-right">
+            <div class="status-indicators">
+                <span class="status-item live-data">
+                    <i class="fas fa-circle"></i> Live Data
+                </span>
+                <span class="status-item last-update" id="lastUpdate">
+                    <i class="fas fa-clock"></i> Loading...
+                </span>
+            </div>
+            <button class="toolbar-btn" id="fullscreenBtn">
+                <i class="fas fa-expand"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Application Layout -->
+    <div class="app-container">
+        <!-- Left Sidebar -->
+        <aside class="sidebar left-sidebar">
+            <div class="sidebar-header">
+                <h3><i class="fas fa-layer-group"></i> Layers</h3>
+                <button class="sidebar-toggle" id="layersToggle">
+                    <i class="fas fa-chevron-left"></i>
+                </button>
+            </div>
+
+            <div class="sidebar-content">
+                <!-- Fire Layers -->
+                <div class="layer-group">
+                    <h4>Fire Data</h4>
+                    <div class="layer-item">
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="activeFiresLayer" checked>
+                            <span class="checkmark"></span>
+                            Active Fires
+                        </label>
+                        <div class="layer-controls">
+                            <button class="layer-btn" id="refreshFires">
+                                <i class="fas fa-sync"></i>
+                            </button>
+                        </div>
+                    </div>
+                    <div class="layer-item">
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="heatMapLayer">
+                            <span class="checkmark"></span>
+                            Heat Map
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Base Layers -->
+                <div class="layer-group">
+                    <h4>Base Maps</h4>
+                    <div class="layer-item">
+                        <label class="layer-radio">
+                            <input type="radio" name="basemap" value="osm" checked>
+                            <span class="radiomark"></span>
+                            OpenStreetMap
+                        </label>
+                    </div>
+                    <div class="layer-item">
+                        <label class="layer-radio">
+                            <input type="radio" name="basemap" value="satellite">
+                            <span class="radiomark"></span>
+                            Satellite
+                        </label>
+                    </div>
+                    <div class="layer-item">
+                        <label class="layer-radio">
+                            <input type="radio" name="basemap" value="terrain">
+                            <span class="radiomark"></span>
+                            Terrain
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Analysis Layers -->
+                <div class="layer-group">
+                    <h4>Analysis</h4>
+                    <div class="layer-item">
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="cityBuffersLayer">
+                            <span class="checkmark"></span>
+                            City Risk Zones
+                        </label>
+                    </div>
+                    <div class="layer-item">
+                        <label class="layer-checkbox">
+                            <input type="checkbox" id="fireClustersLayer">
+                            <span class="checkmark"></span>
+                            Fire Clusters
+                        </label>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Map Area -->
+        <main class="main-map">
+            <div id="fireMap"></div>
+
+            <!-- Map Controls Overlay -->
+            <div class="map-controls-overlay">
+                <!-- Zoom Controls -->
+                <div class="zoom-controls">
+                    <button class="zoom-btn" id="zoomIn"><i class="fas fa-plus"></i></button>
+                    <button class="zoom-btn" id="zoomOut"><i class="fas fa-minus"></i></button>
+                </div>
+
+                <!-- Measurement Tools -->
+                <div class="measurement-tools">
+                    <button class="tool-btn" id="measureDistance" title="Measure Distance">
+                        <i class="fas fa-ruler"></i>
+                    </button>
+                    <button class="tool-btn" id="measureArea" title="Measure Area">
+                        <i class="fas fa-draw-polygon"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Map Legend -->
+            <div class="map-legend">
+                <div class="legend-header">
+                    <h4>Fire Intensity</h4>
+                </div>
+                <div class="legend-content">
+                    <div class="legend-item">
+                        <div class="legend-color high-intensity"></div>
+                        <span>High (300+ MW)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color medium-intensity"></div>
+                        <span>Medium (100-300 MW)</span>
+                    </div>
+                    <div class="legend-item">
+                        <div class="legend-color low-intensity"></div>
+                        <span>Low (<100 MW)</span>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar -->
+        <aside class="sidebar right-sidebar">
+            <div class="sidebar-header">
+                <h3><i class="fas fa-chart-line"></i> Analytics</h3>
+                <button class="sidebar-toggle" id="analyticsToggle">
+                    <i class="fas fa-chevron-right"></i>
+                </button>
+            </div>
+
+            <div class="sidebar-content">
+                <!-- Quick Stats -->
+                <div class="stats-panel">
+                    <div class="stat-card primary">
+                        <div class="stat-icon">
+                            <i class="fas fa-fire"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="totalFires">--</h3>
+                            <p>Active Fires</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">
+                            <i class="fas fa-bolt"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="totalFRP">-- MW</h3>
+                            <p>Total FRP</p>
+                        </div>
+                    </div>
+                    <div class="stat-card">
+                        <div class="stat-icon">
+                            <i class="fas fa-map-marker-alt"></i>
+                        </div>
+                        <div class="stat-content">
+                            <h3 id="regionsAffected">--</h3>
+                            <p>Regions</p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Charts -->
+                <div class="charts-container">
+                    <div class="chart-wrapper">
+                        <h4>Fires by Region</h4>
+                        <canvas id="regionChart"></canvas>
+                    </div>
+                    <div class="chart-wrapper">
+                        <h4>Day vs Night</h4>
+                        <canvas id="dayNightChart"></canvas>
+                    </div>
+                </div>
+
+                <!-- Filters Panel -->
+                <div class="filters-panel">
+                    <h4>Filters</h4>
+                    <div class="filter-group">
+                        <label>Region</label>
+                        <select id="regionFilter">
+                            <option value="all">All Regions</option>
+                            <option value="asia">Asia</option>
+                            <option value="africa">Africa</option>
+                            <option value="europe">Europe</option>
+                            <option value="north_america">North America</option>
+                            <option value="south_america">South America</option>
+                            <option value="oceania">Oceania</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>Source</label>
+                        <select id="sourceFilter">
+                            <option value="all">All Sources</option>
+                            <option value="VIIRS">VIIRS</option>
+                            <option value="MODIS">MODIS</option>
+                        </select>
+                    </div>
+                    <div class="filter-group">
+                        <label>Min FRP (MW)</label>
+                        <input type="range" id="frpRange" min="0" max="1000" value="0">
+                        <div class="range-display">
+                            <span id="frpValue">0+</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Alerts Panel -->
+                <div class="alerts-panel">
+                    <h4><i class="fas fa-exclamation-triangle"></i> Proximity Alerts</h4>
+                    <div id="alertsList" class="alerts-list"></div>
+                </div>
+            </div>
+        </aside>
+    </div>
+
+    <!-- Loading Overlay -->
+    <div class="loading-overlay" id="loadingOverlay">
+        <div class="loading-content">
+            <div class="loading-spinner"></div>
+            <p>Loading fire data...</p>
+        </div>
+    </div>
+
+    <!-- Notification System -->
+    <div class="notification-container" id="notificationContainer"></div>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/leaflet-geometryutil@0.10.1/src/leaflet.geometryutil.js"></script>
+    <script src="app.js"></script>
+</body>
+</html></content>
+<parameter name="filePath">d:\ML Projects\active-fire-monitoring-pipeline\frontend\index.html
